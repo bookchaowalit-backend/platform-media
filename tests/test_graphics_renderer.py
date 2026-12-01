@@ -60,6 +60,14 @@ def _require_local_renderer(test: unittest.TestCase, *, font_family: str | None 
         test.skipTest(f"{font_family} font is not installed")
 
 
+def _write_golden_bundle(directory: Path, images: dict[str, bytes], manifest: dict[str, Any]) -> None:
+    for name, image in images.items():
+        (directory / f"{name}.png").write_bytes(image)
+    (directory / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 class EdgeRendererIntegrationTests(unittest.TestCase):
     def setUp(self) -> None:
         if os.environ.get("BOOK_MEDIA_SKIP_RENDERER_TESTS") == "1":
@@ -154,11 +162,14 @@ class EdgeRendererIntegrationTests(unittest.TestCase):
             "font": {"family": "Arial", "sha256": font_hash},
             "images": {key: hashlib.sha256(data).hexdigest() for key, data in sorted(actual.items())},
         }
+        if evidence_path := os.environ.get("BOOK_MEDIA_GRAPHICS_EVIDENCE_DIR"):
+            evidence_dir = Path(evidence_path)
+            evidence_dir.mkdir(parents=True)
+            _write_golden_bundle(evidence_dir, actual, baseline)
+
         if os.environ.get("BOOK_MEDIA_GRAPHICS_UPDATE_GOLDENS") == "1":
             golden_dir.mkdir(parents=True, exist_ok=True)
-            for key, data in actual.items():
-                (golden_dir / f"{key}.png").write_bytes(data)
-            manifest_path.write_text(json.dumps(baseline, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            _write_golden_bundle(golden_dir, actual, baseline)
             return
 
         self.assertTrue(manifest_path.is_file(), "reviewed visual golden set is missing")
