@@ -15,10 +15,10 @@ LLM or image-generation model.
 Every template supports `square` (1080×1080), `portrait` (1080×1350), and
 `story` (1080×1920). A job may request one to three variants. Thai paragraphs
 wrap at word boundaries from the bundled PyThaiNLP dictionary. Other paragraphs
-wrap at grapheme clusters. Bounded auto-fit tries smaller fonts to keep Thai
-words together. Long identifiers and words wider than the box even at the
-minimum font can break at grapheme boundaries. A text box that still
-overflows rejects the job before committing output.
+wrap at grapheme clusters. Bounded auto-fit tries smaller fonts to keep words
+and identifiers together. Tokens wider than the box even at the minimum font
+can break at grapheme boundaries. A text box that still overflows rejects the
+job before committing output.
 
 ## Job input
 
