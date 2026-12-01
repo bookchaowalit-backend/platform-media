@@ -165,7 +165,12 @@ class EdgeRendererIntegrationTests(unittest.TestCase):
         expected = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(expected["recipe_version"], RECIPE_VERSION)
         if expected["renderer"] != baseline["renderer"] or expected["font"] != baseline["font"]:
-            self.skipTest("raster comparison needs the reviewed Edge version and Arial font fingerprint")
+            self.skipTest(
+                f"Raster baseline requires Edge {expected['renderer']['version']} and "
+                f"Arial SHA-256 {expected['font']['sha256']}. "
+                f"Runner has Edge {baseline['renderer']['version']} and "
+                f"Arial SHA-256 {baseline['font']['sha256']}."
+            )
         self.assertEqual(expected["images"], baseline["images"])
 
     @unittest.skipUnless(os.name == "nt", "Windows renderer process-tree behavior")
