@@ -175,11 +175,14 @@ class EdgeRendererIntegrationTests(unittest.TestCase):
         self.assertTrue(manifest_path.is_file(), "reviewed visual golden set is missing")
         expected = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(expected["recipe_version"], RECIPE_VERSION)
-        if expected["renderer"] != baseline["renderer"] or expected["font"] != baseline["font"]:
+        reviewed_toolchains = [expected, *expected.get("compatible_toolchains", [])]
+        if not any(
+            toolchain["renderer"] == baseline["renderer"] and toolchain["font"] == baseline["font"]
+            for toolchain in reviewed_toolchains
+        ):
             self.skipTest(
-                f"Raster baseline requires Edge {expected['renderer']['version']} and "
-                f"Arial SHA-256 {expected['font']['sha256']}. "
-                f"Runner has Edge {edge.version} and Arial SHA-256 {font_hash}."
+                f"No reviewed raster toolchain matches runner Edge {edge.version} and "
+                f"Arial SHA-256 {font_hash}. See tests/golden/graphics-v1a/manifest.json."
             )
         self.assertEqual(expected["images"], baseline["images"])
 
