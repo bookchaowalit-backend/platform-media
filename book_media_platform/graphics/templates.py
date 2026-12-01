@@ -87,22 +87,34 @@ def _thai_word_widths(paragraph: str) -> list[tuple[str, float]]:
     words = word_tokenize(paragraph, engine="newmm-safe", keep_whitespace=True)
     if "".join(words) != paragraph:
         raise GraphicsError("Thai word segmentation changed the source text")
-    widths: list[tuple[str, float]] = []
-    for word in words:
-        units = tuple(word) if word.isspace() else (word,)
-        widths.extend((unit, _estimated_width(unit, 1)) for unit in units)
-    return widths
+    return [(word, _estimated_width(word, 1)) for word in words]
 
 
-def _wrap_words(words: list[tuple[str, float]], width: float, font_size: int) -> list[str]:
+def _wrap_words(
+    words: list[tuple[str, float]], width: float, font_size: int, min_font_size: int,
+) -> list[str] | None:
+    layout_units: list[tuple[str, float]] = []
+    for word, units in words:
+        if word.isspace() or units * font_size <= width:
+            layout_units.append((word, units))
+        elif _THAI_LETTERS.search(word) and units * min_font_size <= width:
+            # Try a smaller font while the complete Thai word can still fit.
+            return None
+        else:
+            # Keep oversized identifiers and text with no remaining word breaks readable.
+            layout_units.extend((cluster, _estimated_width(cluster, 1)) for cluster in _clusters(word))
+
     lines: list[str] = []
     current = ""
     units_used = 0.0
-    for word, units in words:
-        if current and (units_used + units) * font_size > width:
-            lines.append(current)
-            current = ""
-            units_used = 0.0
+    for word, units in layout_units:
+        if not word.isspace():
+            if units * font_size > width:
+                return None
+            if current and (units_used + units) * font_size > width:
+                lines.append(current)
+                current = ""
+                units_used = 0.0
         current += word
         units_used += units
     lines.append(current)
@@ -128,18 +140,20 @@ def fit_text(
         (text, _thai_word_widths(text) if _THAI_LETTERS.search(text) else None)
         for text in source_text.split("\n")
     ]
-    widest_word = max((units for _, words in paragraphs if words for _, units in words), default=0.0)
     for size in range(max_font_size, min_font_size - 1, -1):
-        if widest_word * size > width:
-            continue
         lines: list[str] = []
         for paragraph, words in paragraphs:
-            if words is None:
-                lines.extend(_wrap_paragraph(paragraph, width, size))
-            else:
-                lines.extend(_wrap_words(words, width, size))
-        line_height = size * 1.23
-        if len(lines) <= max_lines and len(lines) * line_height <= height:
+            wrapped = (
+                _wrap_paragraph(paragraph, width, size)
+                if words is None else _wrap_words(words, width, size, min_font_size)
+            )
+            if wrapped is None:
+                break
+            lines.extend(wrapped)
+        else:
+            line_height = size * 1.23
+            if len(lines) > max_lines or len(lines) * line_height > height:
+                continue
             return TextNode(
                 node_id=node_id,
                 source_text=source_text,
