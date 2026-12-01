@@ -97,8 +97,8 @@ def _wrap_words(
     for word, units in words:
         if word.isspace() or units * font_size <= width:
             layout_units.append((word, units))
-        elif _THAI_LETTERS.search(word) and units * min_font_size <= width:
-            # Try a smaller font while the complete Thai word can still fit.
+        elif units * min_font_size <= width:
+            # Try a smaller font while the complete word can still fit.
             return None
         else:
             # Keep oversized identifiers and text with no remaining word breaks readable.
