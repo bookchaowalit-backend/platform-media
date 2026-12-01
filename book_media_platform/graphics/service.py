@@ -21,7 +21,8 @@ from .renderer import EdgeRenderer, RendererProtocol
 from .svg import compile_svg
 from .templates import compile_graphic
 
-RECIPE_VERSION = "graphics-template-batch.v1.2"
+RECIPE_VERSION = "graphics-template-batch.v1.3"
+LEGACY_REPLAY_RECIPE = "graphics-template-batch.v1.2"
 MANIFEST_SCHEMA = "graphics.artifact-manifest.v1"
 LOCK_TIMEOUT_SECONDS = 15
 # A lock older than this is treated as abandoned even if its pid looks alive
@@ -46,7 +47,7 @@ def _hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _job_fingerprint(job: GraphicJob, renderer: RendererProtocol) -> str:
+def _job_fingerprint(job: GraphicJob, renderer: RendererProtocol, recipe_version: str) -> str:
     font_path = find_font_file(job.brand.font_family)
     if font_path is None:
         raise GraphicsError("validated local font is no longer installed")
@@ -58,7 +59,7 @@ def _job_fingerprint(job: GraphicJob, renderer: RendererProtocol) -> str:
         "schema_version": "graphics.job.v1",
         "job_id": job.job_id,
         "template": job.template,
-        "recipe_version": RECIPE_VERSION,
+        "recipe_version": recipe_version,
         "brand": {"colors": dict(job.brand.colors), "font_family": job.brand.font_family},
         "font_sha256": font_digest,
         "variants": list(job.variants),
@@ -363,7 +364,6 @@ def _safe_artifact_path(root: Path, relative: str) -> Path:
 
 def _replay_result(
     target: Path,
-    fingerprint: str,
     job: GraphicJob,
     renderer: RendererProtocol,
     started_wall: float,
@@ -377,15 +377,23 @@ def _replay_result(
         raise ArtifactIntegrityError("existing artifact manifest cannot be decoded") from exc
     if not isinstance(manifest, dict):
         raise ArtifactIntegrityError("existing artifact manifest root is invalid")
-    if manifest.get("schema_version") != MANIFEST_SCHEMA or manifest.get("input_sha256") != fingerprint:
-        raise GraphicsError("job id already exists with different inputs or renderer version")
+    if manifest.get("schema_version") != MANIFEST_SCHEMA:
+        raise ArtifactIntegrityError("existing manifest schema does not match the requested job")
     if manifest.get("job_id") != job.job_id:
         raise ArtifactIntegrityError("existing manifest job id does not match the requested job")
     if manifest.get("status") != "accepted":
         raise ArtifactIntegrityError("existing manifest is not an accepted result")
     recipe = manifest.get("recipe")
-    if not isinstance(recipe, dict) or recipe != {"id": job.template, "version": RECIPE_VERSION}:
+    if (
+        not isinstance(recipe, dict)
+        or set(recipe) != {"id", "version"}
+        or recipe["id"] != job.template
+        or recipe["version"] not in (RECIPE_VERSION, LEGACY_REPLAY_RECIPE)
+    ):
         raise ArtifactIntegrityError("existing manifest recipe does not match the requested job")
+    fingerprint = _job_fingerprint(job, renderer, recipe["version"])
+    if manifest.get("input_sha256") != fingerprint:
+        raise GraphicsError("job id already exists with different inputs or renderer version")
     renderer_info = manifest.get("renderer")
     if not isinstance(renderer_info, dict) or renderer_info != {"name": renderer.name, "version": renderer.version}:
         raise ArtifactIntegrityError("existing manifest renderer does not match the requested renderer")
@@ -475,7 +483,6 @@ def render_batch(
 ) -> BatchResult:
     job = load_job(spec)
     selected_renderer: RendererProtocol = renderer if renderer is not None else EdgeRenderer()
-    fingerprint = _job_fingerprint(job, selected_renderer)
     raw_output_base = Path(output_root).expanduser()
     if raw_output_base.is_symlink():
         raise GraphicsError("output root must not be a symbolic link")
@@ -496,8 +503,9 @@ def render_batch(
     start_cpu = time.process_time()
     with _JobLock(lock_root / f"{job.job_id}.lock") as job_lock:
         if target.exists() or target.is_symlink():
-            return _replay_result(target, fingerprint, job, selected_renderer, start_wall)
+            return _replay_result(target, job, selected_renderer, start_wall)
 
+        fingerprint = _job_fingerprint(job, selected_renderer, RECIPE_VERSION)
         staging = output_base / f".{job.job_id}.{uuid.uuid4().hex}.staging"
         try:
             staging.mkdir()

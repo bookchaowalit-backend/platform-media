@@ -21,6 +21,7 @@ example.
 Run a sample from this repository:
 
 ```bash
+python -m pip install --require-hashes -r requirements-graphics.txt
 python -m book_media_platform.graphics build \
   --job examples/graphics/quote-cards-job.json \
   --output .runtime/graphics-output

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Mapping
 
@@ -13,6 +14,8 @@ from .models import (
     ShapeNode,
     TextNode,
 )
+
+_THAI_LETTERS = re.compile(r"[\u0e01-\u0e3a\u0e40-\u0e4e]")
 
 
 def _char_width_factor(char: str) -> float:
@@ -73,6 +76,39 @@ def _wrap_paragraph(paragraph: str, width: float, font_size: int) -> list[str]:
     return lines or [""]
 
 
+def _thai_word_widths(paragraph: str) -> list[tuple[str, float]]:
+    try:
+        from pythainlp.tokenize import word_tokenize
+    except ModuleNotFoundError as exc:
+        if exc.name != "pythainlp":
+            raise
+        raise GraphicsError("Thai layout requires the dependencies in requirements-graphics.txt") from exc
+
+    words = word_tokenize(paragraph, engine="newmm-safe", keep_whitespace=True)
+    if "".join(words) != paragraph:
+        raise GraphicsError("Thai word segmentation changed the source text")
+    widths: list[tuple[str, float]] = []
+    for word in words:
+        units = tuple(word) if word.isspace() else (word,)
+        widths.extend((unit, _estimated_width(unit, 1)) for unit in units)
+    return widths
+
+
+def _wrap_words(words: list[tuple[str, float]], width: float, font_size: int) -> list[str]:
+    lines: list[str] = []
+    current = ""
+    units_used = 0.0
+    for word, units in words:
+        if current and (units_used + units) * font_size > width:
+            lines.append(current)
+            current = ""
+            units_used = 0.0
+        current += word
+        units_used += units
+    lines.append(current)
+    return lines
+
+
 def fit_text(
     source_text: str,
     *,
@@ -88,11 +124,20 @@ def fit_text(
     min_font_size: int,
     max_lines: int,
 ) -> TextNode:
-    paragraphs = source_text.split("\n")
+    paragraphs = [
+        (text, _thai_word_widths(text) if _THAI_LETTERS.search(text) else None)
+        for text in source_text.split("\n")
+    ]
+    widest_word = max((units for _, words in paragraphs if words for _, units in words), default=0.0)
     for size in range(max_font_size, min_font_size - 1, -1):
+        if widest_word * size > width:
+            continue
         lines: list[str] = []
-        for paragraph in paragraphs:
-            lines.extend(_wrap_paragraph(paragraph, width, size))
+        for paragraph, words in paragraphs:
+            if words is None:
+                lines.extend(_wrap_paragraph(paragraph, width, size))
+            else:
+                lines.extend(_wrap_words(words, width, size))
         line_height = size * 1.23
         if len(lines) <= max_lines and len(lines) * line_height <= height:
             return TextNode(

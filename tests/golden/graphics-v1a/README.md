@@ -19,6 +19,7 @@ After visually reviewing every preview, regenerate intentionally from the
 product repository root with:
 
 ```powershell
+py -3 -m pip install --require-hashes -r requirements-graphics.txt
 $env:BOOK_MEDIA_GRAPHICS_UPDATE_GOLDENS = '1'
 py -3 -m unittest discover -s tests -p test_graphics_renderer.py -v
 Remove-Item Env:BOOK_MEDIA_GRAPHICS_UPDATE_GOLDENS

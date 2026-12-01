@@ -13,9 +13,11 @@ LLM or image-generation model.
 | `announcement` | `headline` | `body`, `cta` |
 
 Every template supports `square` (1080×1080), `portrait` (1080×1350), and
-`story` (1080×1920). A job may request one to three variants. Text is wrapped
-by grapheme clusters and bounded auto-fit; copy that cannot fit within the
-template is rejected without creating partial output.
+`story` (1080×1920). A job may request one to three variants. Thai paragraphs
+wrap at word boundaries from the bundled PyThaiNLP dictionary. Other paragraphs
+wrap at grapheme clusters. Bounded auto-fit reduces the font size until the
+text fits. An oversized word or an overfull text box at the smallest supported
+size rejects the job before committing output.
 
 ## Job input
 
@@ -59,9 +61,11 @@ Each accepted record and variant gets `design.svg` and `preview.png`. A
 versions, output dimensions, fresh resource measurements, `model_calls: 0`,
 and `monetary_cost: null` while there is no rate card. The output directory is
 committed atomically only after every artifact passes QA. Re-running an
-identical job verifies the hashes and returns `replay`; changing inputs or
-recipe/renderer versions under an existing job ID is rejected to protect the
-previous result.
+identical job verifies the hashes and returns `replay`. Fresh jobs use
+`graphics-template-batch.v1.3`. Existing v1.2 jobs replay against their original
+recipe and verified artifacts when the inputs, font and renderer match. Choose a
+new job ID to render the same content with the current layout or a different
+renderer.
 
 Batch caps are 100 records, 180 output variants, 4,000 characters per text
 field, 10 MiB per source file, 10 MiB per raster asset, 100 assets and 50 MiB
@@ -71,6 +75,7 @@ into the SVG as data URIs, so the SVG has no external asset references.
 ## Local verification
 
 ```bash
+python -m pip install --require-hashes -r requirements-graphics.txt
 python -m unittest discover -s tests -v
 python -m book_media_platform.graphics --help
 python -m book_media_platform.graphics benchmark --output .runtime/graphics-v1a-acceptance
