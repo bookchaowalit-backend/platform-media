@@ -51,9 +51,9 @@ an actual browser failure remains a failure.
 The manual **Optional graphics renderer** workflow runs on `windows-latest`,
 matching the source's native Windows Edge/PowerShell supervision and process-tree
 test. It is dispatched separately through the repository's Actions UI on the
-reviewed branch. It has not been run or accepted by this local correction; runner
-availability and prerequisite compatibility remain unverified here. It does not
-run automatically for a pull request or provision a new self-hosted runner.
+reviewed branch. [Run 46755064921](https://github.com/bookchaowalit-backend/platform-media/actions/runs/46755064921)
+ran five cases successfully and reported raster acceptance unavailable after
+the runner's Edge and Arial fingerprints differed from the reviewed set.
 
 `python scripts/check_graphics_renderer.py` discovers only the six intended
 renderer cases. It fails on a test failure, no discovered cases, or **any skipped
@@ -76,6 +76,16 @@ is unavailable acceptance, even if functional renders pass. Do not downgrade a
 browser, weaken sandboxing or regenerate golden files just to obtain green CI.
 If the baseline needs updating, review all nine renders and approve that separate
 baseline change according to `tests/golden/graphics-v1a/README.md`.
+
+### Capturing evidence for visual review
+
+Select **capture_evidence** when dispatching the Windows workflow to save the
+nine synthetic PNGs and a SHA-256 manifest in the `graphics-renderer-evidence`
+artifact. The artifact also records Edge, Arial, and the recipe version. The
+capture uses a fresh directory under the runner's temporary directory and is
+available for seven days. A fingerprint mismatch still fails the gate after the
+capture. Compare the candidate set with the reviewed set from the same commit
+before approving a baseline change.
 
 To run the same strict gate from a prepared native Windows checkout:
 
