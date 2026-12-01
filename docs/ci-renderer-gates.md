@@ -92,14 +92,16 @@ before approving a baseline change.
 To run the same strict gate from a prepared native Windows checkout:
 
 ```powershell
+python -m pip install --require-hashes -r requirements-graphics.txt
 Remove-Item Env:BOOK_MEDIA_SKIP_RENDERER_TESTS -ErrorAction SilentlyContinue
 Remove-Item Env:BOOK_MEDIA_GRAPHICS_UPDATE_GOLDENS -ErrorAction SilentlyContinue
 python scripts/check_graphics_renderer.py
 ```
 
-The module needs only Python's standard library and the repository's original
-graphics modules. Normal documented `BOOK_MEDIA_EDGE_PATH`/`BOOK_MEDIA_FONT_DIRS`
-may point to approved installed prerequisites; no credential discovery is used.
+The renderer uses the checked-in graphics modules and the hash-pinned Thai
+dictionary package. The tokenizer reads its bundled dictionary locally.
+`BOOK_MEDIA_EDGE_PATH` and `BOOK_MEDIA_FONT_DIRS` may point to approved
+installed prerequisites.
 The workflow preserves a visible outcome summary even on failure. A renderer
 release gate requires a linked run where all six cases actually executed and
 passed. A workflow that was not dispatched supplies no such evidence.
