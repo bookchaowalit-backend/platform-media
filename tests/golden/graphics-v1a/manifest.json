@@ -9,6 +9,19 @@
     "family": "Arial",
     "sha256": "b3658eadae55e682b5f69eb64c439c1ecc8f196c0bb8d4756d145d13bc86476a"
   },
+  "compatible_toolchains": [
+    {
+      "renderer": {
+        "name": "Microsoft Edge Headless",
+        "version": "158.0.4370.33"
+      },
+      "font": {
+        "family": "Arial",
+        "sha256": "5f9f2d8104ad5e69e1be8107224063dc8c36f9e24680b2f9be324244c0b424a1"
+      },
+      "evidence_run": "https://github.com/bookchaowalit-backend/platform-media/actions/runs/46762745986"
+    }
+  ],
   "images": {
     "announcement-portrait": "d013965018903b887c88be9618e957c87c18d9103700bc51890a93587a49def7",
     "announcement-square": "4438e8bc0c997ba6d7407cab4d055bacc9470f8e165386497e70eb8705eae77c",

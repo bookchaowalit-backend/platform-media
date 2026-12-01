@@ -67,15 +67,17 @@ and Windows supervisor/child-process cleanup on timeout. Prerequisites are:
 
 - Native Windows with Edge, PowerShell and taskkill available to the runner user.
 - Installed Arial, including the reviewed font fingerprint for exact comparison.
-- The reviewed Edge version and Arial hash in
-  `tests/golden/graphics-v1a/manifest.json` (currently Edge `153.0.4234.48`, font
-  SHA256 `b3658eadae55e682b5f69eb64c439c1ecc8f196c0bb8d4756d145d13bc86476a`).
+- One reviewed pair of Edge version and Arial hash from
+  `tests/golden/graphics-v1a/manifest.json`. The original pair used Edge
+  `153.0.4234.48`. The hosted pair with Edge `158.0.4370.33` produced all nine
+  exact PNG hashes in [run 46762745986](https://github.com/bookchaowalit-backend/platform-media/actions/runs/46762745986).
 
-A moving Windows image may have different browser/font fingerprints. That result
-is unavailable acceptance, even if functional renders pass. Do not downgrade a
-browser, weaken sandboxing or regenerate golden files just to obtain green CI.
-If the baseline needs updating, review all nine renders and approve that separate
-baseline change according to `tests/golden/graphics-v1a/README.md`.
+A Windows image with an unreviewed browser/font pair yields unavailable
+acceptance, even if functional renders pass. Capture evidence with the installed
+browser and its normal sandbox settings. Follow
+`tests/golden/graphics-v1a/README.md` to review an additional toolchain when all
+nine hashes match, or to approve a separate baseline change when the expected
+rendered output changes.
 
 ### Capturing evidence for visual review
 

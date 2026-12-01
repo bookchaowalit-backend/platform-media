@@ -6,7 +6,14 @@ three templates. Fixtures include Thai text and a local raster product image.
 The baseline was rendered with Microsoft Edge `153.0.4234.48` and Arial font
 SHA-256 `b3658eadae55e682b5f69eb64c439c1ecc8f196c0bb8d4756d145d13bc86476a`.
 The integration test checks dimensions on every Edge installation and compares
-exact PNG hashes when both fingerprints match.
+all nine exact PNG hashes when the Edge and Arial fingerprints match a pair
+in the manifest.
+
+The `compatible_toolchains` list records additional pairs that produced the
+same PNGs byte for byte. Review all nine previews, compare their SHA-256 hashes
+with the manifest, and link the evidence run in the toolchain entry. Keep the
+original rendering toolchain in the top-level `renderer` and `font` fields.
+Regenerating the set records a new rendering toolchain and clears the list.
 
 After visually reviewing every preview, regenerate intentionally from the
 product repository root with:
