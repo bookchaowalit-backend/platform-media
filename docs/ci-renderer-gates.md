@@ -68,9 +68,9 @@ and Windows supervisor/child-process cleanup on timeout. Prerequisites are:
 - Native Windows with Edge, PowerShell and taskkill available to the runner user.
 - Installed Arial, including the reviewed font fingerprint for exact comparison.
 - One reviewed pair of Edge version and Arial hash from
-  `tests/golden/graphics-v1a/manifest.json`. The original pair used Edge
-  `153.0.4234.48`. The hosted pair with Edge `158.0.4370.33` produced all nine
-  exact PNG hashes in [run 46762745986](https://github.com/bookchaowalit-backend/platform-media/actions/runs/46762745986).
+  `tests/golden/graphics-v1a/manifest.json`. Edge `158.0.4370.33` produced the
+  nine v1.3 PNGs for the Thai layout change.
+  [Windows capture](https://github.com/bookchaowalit-backend/platform-media/actions/runs/46766054853)
 
 A Windows image with an unreviewed browser/font pair yields unavailable
 acceptance, even if functional renders pass. Capture evidence with the installed

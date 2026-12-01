@@ -3,8 +3,13 @@
 This reviewed set contains square, portrait, and story PNG previews for all
 three templates. Fixtures include Thai text and a local raster product image.
 
-The baseline was rendered with Microsoft Edge `153.0.4234.48` and Arial font
-SHA-256 `b3658eadae55e682b5f69eb64c439c1ecc8f196c0bb8d4756d145d13bc86476a`.
+The v1.3 baseline was rendered with Microsoft Edge `158.0.4370.33` and Arial font
+SHA-256 `5f9f2d8104ad5e69e1be8107224063dc8c36f9e24680b2f9be324244c0b424a1`.
+The Windows capture contains all nine previews. The review confirmed that
+pixel changes are confined to text boxes in `announcement` and `quote-card`,
+and the three `product-card` PNGs match v1.2 byte for byte.
+[Windows capture](https://github.com/bookchaowalit-backend/platform-media/actions/runs/46766054853)
+
 The integration test checks dimensions on every Edge installation and compares
 all nine exact PNG hashes when the Edge and Arial fingerprints match a pair
 in the manifest.
