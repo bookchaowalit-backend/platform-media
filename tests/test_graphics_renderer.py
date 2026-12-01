@@ -168,8 +168,7 @@ class EdgeRendererIntegrationTests(unittest.TestCase):
             self.skipTest(
                 f"Raster baseline requires Edge {expected['renderer']['version']} and "
                 f"Arial SHA-256 {expected['font']['sha256']}. "
-                f"Runner has Edge {baseline['renderer']['version']} and "
-                f"Arial SHA-256 {baseline['font']['sha256']}."
+                f"Runner has Edge {edge.version} and Arial SHA-256 {font_hash}."
             )
         self.assertEqual(expected["images"], baseline["images"])
 
