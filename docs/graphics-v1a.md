@@ -15,9 +15,10 @@ LLM or image-generation model.
 Every template supports `square` (1080×1080), `portrait` (1080×1350), and
 `story` (1080×1920). A job may request one to three variants. Thai paragraphs
 wrap at word boundaries from the bundled PyThaiNLP dictionary. Other paragraphs
-wrap at grapheme clusters. Bounded auto-fit reduces the font size until the
-text fits. An oversized word or an overfull text box at the smallest supported
-size rejects the job before committing output.
+wrap at grapheme clusters. Bounded auto-fit tries smaller fonts to keep Thai
+words together. Long identifiers and words wider than the box even at the
+minimum font can break at grapheme boundaries. A text box that still
+overflows rejects the job before committing output.
 
 ## Job input
 
@@ -66,6 +67,9 @@ identical job verifies the hashes and returns `replay`. Fresh jobs use
 recipe and verified artifacts when the inputs, font and renderer match. Choose a
 new job ID to render the same content with the current layout or a different
 renderer.
+
+A tokenizer update that changes line breaks also requires a recipe version
+bump and a reviewed refresh of the golden previews.
 
 Batch caps are 100 records, 180 output variants, 4,000 characters per text
 field, 10 MiB per source file, 10 MiB per raster asset, 100 assets and 50 MiB

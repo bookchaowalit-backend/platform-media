@@ -297,6 +297,18 @@ class GraphicsContractTests(unittest.TestCase):
                 for word in ("ชัดเจน", "ใช้", "AI", "ตีความ"):
                     self.assertTrue(any(word in line for line in lines), lines)
 
+    def test_thai_text_with_an_oversize_reference_still_fits(self) -> None:
+        quote = "ชื่อรายการสำหรับใช้งาน " + "X" * 70
+        self.write_spec(records=[{"id": "mixed", "quote": quote}], variants=["square"])
+
+        result = render_batch(self.spec_path, self.output, renderer=FakeRenderer())
+
+        root = ET.parse(result.manifest_path.parent / "mixed" / "square" / "design.svg").getroot()
+        text = next(element for element in root.iter() if element.get("id") == "quote-text")
+        lines = [element.text or "" for element in text]
+        self.assertEqual("".join(lines), quote)
+        self.assertTrue(any("ใช้งาน" in line for line in lines), lines)
+
     def test_all_three_templates_compile_from_typed_graphic_ir(self) -> None:
         fixtures = {
             "quote-card": {"quote": "คำพูดทดสอบ", "author": "ผู้เขียน"},
