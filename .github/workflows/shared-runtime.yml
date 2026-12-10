@@ -40,7 +40,7 @@ jobs:
       # Dockerfile on the same commit).
       - name: Install the locked environment (uv.lock)
         run: |
-          python -m pip install uv==0.13.1
+          python -m pip install uv==0.13.13
           uv sync --frozen --all-extras --python 3.12
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Lint and type check
