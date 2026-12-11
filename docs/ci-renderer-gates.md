@@ -51,9 +51,9 @@ an actual browser failure remains a failure.
 The manual **Optional graphics renderer** workflow runs on `windows-latest`,
 matching the source's native Windows Edge/PowerShell supervision and process-tree
 test. It is dispatched separately through the repository's Actions UI on the
-reviewed branch. It has not been run or accepted by this local correction; runner
-availability and prerequisite compatibility remain unverified here. It does not
-run automatically for a pull request or provision a new self-hosted runner.
+reviewed branch. [Run 46755064921](https://github.com/bookchaowalit-backend/platform-media/actions/runs/46755064921)
+ran five cases successfully and reported raster acceptance unavailable after
+the runner's Edge and Arial fingerprints differed from the reviewed set.
 
 `python scripts/check_graphics_renderer.py` discovers only the six intended
 renderer cases. It fails on a test failure, no discovered cases, or **any skipped
@@ -67,27 +67,41 @@ and Windows supervisor/child-process cleanup on timeout. Prerequisites are:
 
 - Native Windows with Edge, PowerShell and taskkill available to the runner user.
 - Installed Arial, including the reviewed font fingerprint for exact comparison.
-- The reviewed Edge version and Arial hash in
-  `tests/golden/graphics-v1a/manifest.json` (currently Edge `153.0.4234.48`, font
-  SHA256 `b3658eadae55e682b5f69eb64c439c1ecc8f196c0bb8d4756d145d13bc86476a`).
+- One reviewed pair of Edge version and Arial hash from
+  `tests/golden/graphics-v1a/manifest.json`. Edge `158.0.4370.33` produced the
+  nine v1.3 PNGs for the Thai layout change.
+  [Windows capture](https://github.com/bookchaowalit-backend/platform-media/actions/runs/46766054853)
 
-A moving Windows image may have different browser/font fingerprints. That result
-is unavailable acceptance, even if functional renders pass. Do not downgrade a
-browser, weaken sandboxing or regenerate golden files just to obtain green CI.
-If the baseline needs updating, review all nine renders and approve that separate
-baseline change according to `tests/golden/graphics-v1a/README.md`.
+A Windows image with an unreviewed browser/font pair yields unavailable
+acceptance, even if functional renders pass. Capture evidence with the installed
+browser and its normal sandbox settings. Follow
+`tests/golden/graphics-v1a/README.md` to review an additional toolchain when all
+nine hashes match, or to approve a separate baseline change when the expected
+rendered output changes.
+
+### Capturing evidence for visual review
+
+Select **capture_evidence** when dispatching the Windows workflow to save the
+nine synthetic PNGs and a SHA-256 manifest in the `graphics-renderer-evidence`
+artifact. The artifact also records Edge, Arial, and the recipe version. The
+capture uses a fresh directory under the runner's temporary directory and is
+available for seven days. A fingerprint mismatch still fails the gate after the
+capture. Compare the candidate set with the reviewed set from the same commit
+before approving a baseline change.
 
 To run the same strict gate from a prepared native Windows checkout:
 
 ```powershell
+python -m pip install --require-hashes -r requirements-graphics.txt
 Remove-Item Env:BOOK_MEDIA_SKIP_RENDERER_TESTS -ErrorAction SilentlyContinue
 Remove-Item Env:BOOK_MEDIA_GRAPHICS_UPDATE_GOLDENS -ErrorAction SilentlyContinue
 python scripts/check_graphics_renderer.py
 ```
 
-The module needs only Python's standard library and the repository's original
-graphics modules. Normal documented `BOOK_MEDIA_EDGE_PATH`/`BOOK_MEDIA_FONT_DIRS`
-may point to approved installed prerequisites; no credential discovery is used.
+The renderer uses the checked-in graphics modules and the hash-pinned Thai
+dictionary package. The tokenizer reads its bundled dictionary locally.
+`BOOK_MEDIA_EDGE_PATH` and `BOOK_MEDIA_FONT_DIRS` may point to approved
+installed prerequisites.
 The workflow preserves a visible outcome summary even on failure. A renderer
 release gate requires a linked run where all six cases actually executed and
 passed. A workflow that was not dispatched supplies no such evidence.

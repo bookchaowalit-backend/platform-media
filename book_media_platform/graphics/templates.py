@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Mapping
 
@@ -13,6 +14,8 @@ from .models import (
     ShapeNode,
     TextNode,
 )
+
+_THAI_LETTERS = re.compile(r"[\u0e01-\u0e3a\u0e40-\u0e4e]")
 
 
 def _char_width_factor(char: str) -> float:
@@ -73,6 +76,51 @@ def _wrap_paragraph(paragraph: str, width: float, font_size: int) -> list[str]:
     return lines or [""]
 
 
+def _thai_word_widths(paragraph: str) -> list[tuple[str, float]]:
+    try:
+        from pythainlp.tokenize import word_tokenize
+    except ModuleNotFoundError as exc:
+        if exc.name != "pythainlp":
+            raise
+        raise GraphicsError("Thai layout requires the dependencies in requirements-graphics.txt") from exc
+
+    words = word_tokenize(paragraph, engine="newmm-safe", keep_whitespace=True)
+    if "".join(words) != paragraph:
+        raise GraphicsError("Thai word segmentation changed the source text")
+    return [(word, _estimated_width(word, 1)) for word in words]
+
+
+def _wrap_words(
+    words: list[tuple[str, float]], width: float, font_size: int, min_font_size: int,
+) -> list[str] | None:
+    layout_units: list[tuple[str, float]] = []
+    for word, units in words:
+        if word.isspace() or units * font_size <= width:
+            layout_units.append((word, units))
+        elif units * min_font_size <= width:
+            # Try a smaller font while the complete word can still fit.
+            return None
+        else:
+            # Keep oversized identifiers and text with no remaining word breaks readable.
+            layout_units.extend((cluster, _estimated_width(cluster, 1)) for cluster in _clusters(word))
+
+    lines: list[str] = []
+    current = ""
+    units_used = 0.0
+    for word, units in layout_units:
+        if not word.isspace():
+            if units * font_size > width:
+                return None
+            if current and (units_used + units) * font_size > width:
+                lines.append(current)
+                current = ""
+                units_used = 0.0
+        current += word
+        units_used += units
+    lines.append(current)
+    return lines
+
+
 def fit_text(
     source_text: str,
     *,
@@ -88,13 +136,24 @@ def fit_text(
     min_font_size: int,
     max_lines: int,
 ) -> TextNode:
-    paragraphs = source_text.split("\n")
+    paragraphs = [
+        (text, _thai_word_widths(text) if _THAI_LETTERS.search(text) else None)
+        for text in source_text.split("\n")
+    ]
     for size in range(max_font_size, min_font_size - 1, -1):
         lines: list[str] = []
-        for paragraph in paragraphs:
-            lines.extend(_wrap_paragraph(paragraph, width, size))
-        line_height = size * 1.23
-        if len(lines) <= max_lines and len(lines) * line_height <= height:
+        for paragraph, words in paragraphs:
+            wrapped = (
+                _wrap_paragraph(paragraph, width, size)
+                if words is None else _wrap_words(words, width, size, min_font_size)
+            )
+            if wrapped is None:
+                break
+            lines.extend(wrapped)
+        else:
+            line_height = size * 1.23
+            if len(lines) > max_lines or len(lines) * line_height > height:
+                continue
             return TextNode(
                 node_id=node_id,
                 source_text=source_text,

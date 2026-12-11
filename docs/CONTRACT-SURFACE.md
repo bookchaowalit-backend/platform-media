@@ -41,7 +41,7 @@ when an interface listed there is missing from this page.
   the lock under it. A run commits output only while the lock path is still
   the file it created; otherwise it fails instead of committing.
 - The manifest records `input_sha256` (job, recipe
-  `graphics-template-batch.v1.2`, font file hash, asset hashes and renderer
+  `graphics-template-batch.v1.3` for fresh jobs, font file hash, asset hashes and renderer
   version), per-artifact `sha256`, `bytes`, `width` and `height`, and
   `usage.cost_status: "unknown_without_rate_card"`.
 - Inputs never leave the job directory: record sources and assets must be

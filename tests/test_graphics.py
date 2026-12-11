@@ -110,7 +110,7 @@ class GraphicsContractTests(unittest.TestCase):
         manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(manifest["usage"]["model_calls"], 0)
         self.assertIsNone(manifest["usage"]["monetary_cost"])
-        self.assertEqual(manifest["recipe"]["version"], "graphics-template-batch.v1.2")
+        self.assertEqual(manifest["recipe"]["version"], "graphics-template-batch.v1.3")
         self.assertEqual(len(manifest["artifacts"]), 6)
         svg = next(result.manifest_path.parent.rglob("design.svg")).read_text(encoding="utf-8")
         self.assertIn("ระบบที่ดีใช้ logic กับงานที่รู้คำตอบอยู่แล้ว", svg)
@@ -283,6 +283,43 @@ class GraphicsContractTests(unittest.TestCase):
         with self.assertRaises(GraphicsError):
             load_job(self.spec_path)
 
+    def test_thai_quote_wraps_at_words_in_all_three_variants(self) -> None:
+        quote = "ระบบที่ดีให้กฎชัดเจนกับงานซ้ำ และใช้ AI เฉพาะตรงที่ต้องตีความ"
+        self.write_spec(records=[{"id": "quote", "quote": quote}])
+        result = render_batch(self.spec_path, self.output, renderer=FakeRenderer())
+        for variant in ("square", "portrait", "story"):
+            with self.subTest(variant=variant):
+                root = ET.parse(result.manifest_path.parent / "quote" / variant / "design.svg").getroot()
+                text = next(element for element in root.iter() if element.get("id") == "quote-text")
+                lines = [element.text or "" for element in text]
+                self.assertGreater(len(lines), 1)
+                self.assertEqual("".join(lines), quote)
+                for word in ("ชัดเจน", "ใช้", "AI", "ตีความ"):
+                    self.assertTrue(any(word in line for line in lines), lines)
+
+    def test_thai_text_with_an_oversize_reference_still_fits(self) -> None:
+        quote = "ชื่อรายการสำหรับใช้งาน " + "X" * 70
+        self.write_spec(records=[{"id": "mixed", "quote": quote}], variants=["square"])
+
+        result = render_batch(self.spec_path, self.output, renderer=FakeRenderer())
+
+        root = ET.parse(result.manifest_path.parent / "mixed" / "square" / "design.svg").getroot()
+        text = next(element for element in root.iter() if element.get("id") == "quote-text")
+        lines = [element.text or "" for element in text]
+        self.assertEqual("".join(lines), quote)
+        self.assertTrue(any("ใช้งาน" in line for line in lines), lines)
+
+    def test_thai_text_keeps_a_reference_together_when_it_fits_at_a_smaller_size(self) -> None:
+        reference = "X" * 22
+        quote = f"ชื่อรายการสำหรับใช้งาน {reference}"
+        self.write_spec(records=[{"id": "mixed", "quote": quote}], variants=["square"])
+
+        result = render_batch(self.spec_path, self.output, renderer=FakeRenderer())
+
+        root = ET.parse(result.manifest_path.parent / "mixed" / "square" / "design.svg").getroot()
+        text = next(element for element in root.iter() if element.get("id") == "quote-text")
+        self.assertTrue(any(reference in (element.text or "") for element in text))
+
     def test_all_three_templates_compile_from_typed_graphic_ir(self) -> None:
         fixtures = {
             "quote-card": {"quote": "คำพูดทดสอบ", "author": "ผู้เขียน"},
@@ -319,6 +356,26 @@ class GraphicsContractTests(unittest.TestCase):
         first.manifest_path.write_text("[]", encoding="utf-8")
         with self.assertRaises(ArtifactIntegrityError):
             render_batch(spec_path, self.output, renderer=FakeRenderer())
+
+    def test_fresh_layout_replays_v12_jobs_without_overwriting_artifacts(self) -> None:
+        spec_path = self.write_spec(variants=["square"])
+        with patch("book_media_platform.graphics.service.RECIPE_VERSION", "graphics-template-batch.v1.2"):
+            legacy = render_batch(spec_path, self.output, renderer=FakeRenderer())
+        legacy_files = {path: path.read_bytes() for path in legacy.manifest_path.parent.rglob("*") if path.is_file()}
+
+        fresh = render_batch(spec_path, self.root / "fresh", renderer=FakeRenderer())
+        manifest = json.loads(fresh.manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["recipe"]["version"], "graphics-template-batch.v1.3")
+        with patch.object(FakeRenderer, "render", side_effect=AssertionError("replay must not render")):
+            replay = render_batch(spec_path, self.output, renderer=FakeRenderer())
+        self.assertEqual(replay.status, "replay")
+        self.assertEqual(replay.output_count, legacy.output_count)
+        self.assertEqual({path: path.read_bytes() for path in legacy_files}, legacy_files)
+
+        self.write_spec(variants=["square"], records=[{"id": "first-card", "quote": "ข้อความใหม่"}])
+        with self.assertRaisesRegex(GraphicsError, "different inputs"):
+            render_batch(spec_path, self.output, renderer=FakeRenderer())
+        self.assertEqual({path: path.read_bytes() for path in legacy_files}, legacy_files)
 
     def test_replay_rejects_manifest_job_identity_mismatch(self) -> None:
         spec_path = self.write_spec(variants=["square"])
