@@ -63,7 +63,8 @@ confirms that the README and
 contract, and runs the product test suite. Contract tests use a stand-in font
 through `BOOK_MEDIA_FONT_DIRS`, so they do not depend on host fonts; renderer
 tests skip when Edge or Arial is unavailable. GitHub Actions runs the same
-command on every push and pull request (`.github/workflows/check.yml`).
+command on every push and pull request (`.github/workflows/check.yml`), and
+directly on `ubuntu-latest` for `main` (`.github/workflows/ci.yml`).
 Planned work is tracked in [`docs/UPGRADE-PLAN.md`](docs/UPGRADE-PLAN.md).
 
 `scripts/check_schema_pin.py` fails when the vendored schema no longer
