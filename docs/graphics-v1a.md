@@ -100,6 +100,41 @@ before deliberately refreshing the baseline with
 `BOOK_MEDIA_GRAPHICS_UPDATE_GOLDENS=1` for
 `test_nine_visual_previews_match_reviewed_golden_images`.
 
+### Linux renderer
+
+The supported Linux renderer is Microsoft Edge for Linux. Set
+`BOOK_MEDIA_EDGE_PATH` to its executable, or leave it unset to find `msedge`,
+`microsoft-edge` or `microsoft-edge-stable` on `PATH`. Edge needs a working
+sandbox, because the renderer passes no sandbox-disabling flags. The job's font
+must also be installed.
+
+Other Chromium builds are not supported. `BOOK_MEDIA_EDGE_PATH` only checks that
+the file exists, so it does not reject one, but the output manifest would still
+name the renderer `Microsoft Edge Headless`.
+
+No Linux render has been accepted yet. The recorded attempt on `ubuntu-latest`
+aborted during Edge sandbox initialization, so hosted Linux jobs skip the
+renderer cases and renderer acceptance runs on Windows. See
+[CI and optional renderer acceptance](ci-renderer-gates.md).
+
+The golden-image fingerprint policy for Linux is:
+
+- The golden set was reviewed on Windows, and no Linux toolchain is listed in
+  its manifest. An unlisted Edge/Arial pair gets the dimension checks, then the
+  golden test skips with both fingerprints in the reason. That skip is not
+  raster acceptance.
+- Linux records the text printed by `--version` as the Edge version, while
+  Windows normally records the bare number from the registry. The two must match
+  exactly, so the same Edge release can need its own entry for Linux.
+- Add a Linux pair to `compatible_toolchains` only after a reviewed run
+  reproduces all nine PNG hashes, following
+  [the golden set's review steps](../tests/golden/graphics-v1a/README.md).
+- If the Linux hashes differ, do not add the pair. The manifest holds one image
+  set, so running `BOOK_MEDIA_GRAPHICS_UPDATE_GOLDENS=1` on Linux would replace
+  the set reviewed on Windows.
+
+### Layout coverage
+
 Product-card description and price boxes are separated by a fixed gap in every
 variant. A real Edge integration case covers long Thai product copy across all
 three sizes.
