@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Repository check (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Only the six optional Edge cases read this flag; the verbose unittest output of
+      # scripts/check.sh prints each skip with its reason. See docs/ci-renderer-gates.md.
+      BOOK_MEDIA_SKIP_RENDERER_TESTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the locked graphics dependencies
+        run: python -m pip install --require-hashes -r requirements-graphics.txt
+      - name: Run the repository check
+        run: bash scripts/check.sh
