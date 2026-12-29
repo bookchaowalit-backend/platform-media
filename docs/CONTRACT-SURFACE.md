@@ -52,7 +52,8 @@ when an interface listed there is missing from this page.
 - Signed upload, file metadata and object storage are implemented locally by
   the v1 runtime below (not deployed); the content-type gate is evidenced by
   `fixtures/gates/media-content-type.json`. Retention policy and access-control
-  parity remain open migration gates.
+  parity remain open migration gates. Local graphics output has a pilot-scope
+  [retention policy](graphics-v1a.md#retention-and-cleanup).
 
 ## Migration gates
 

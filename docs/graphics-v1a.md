@@ -76,6 +76,44 @@ field, 10 MiB per source file, 10 MiB per raster asset, 100 assets and 50 MiB
 of total source assets. No input URL is fetched. Raster assets are embedded
 into the SVG as data URIs, so the SVG has no external asset references.
 
+## Retention and cleanup
+
+This policy covers local pilot output: `.runtime/graphics-output` and any other
+`--output` directory under `.runtime/`. Cleanup is manual. The CLI has no
+cleanup command and nothing expires on its own.
+
+| Item | Keep | Then |
+|---|---|---|
+| Job directory `<job_id>/`: `manifest.json` with every `design.svg` and `preview.png` | 30 days from the manifest's modification time | Delete the whole directory |
+| `.<job_id>.<hex>.staging/` left by a killed run | Not retained | Delete when no graphics run is active |
+| `.locks/` | Not retained | Delete only when no graphics run is active |
+
+- The manifest is the replay record, so it has the same retention as its
+  artifacts. Never delete one without the other: a job directory with a missing
+  manifest or artifact is rejected on the next run instead of being rendered
+  again.
+- A replay only reads the directory, so it does not restart the 30 days.
+- Copy anything needed for longer, such as delivered work or review evidence,
+  out of `.runtime` as a whole job directory before the 30 days end.
+- Delete a job directory earlier if its content should no longer be kept. The
+  SVG and PNG files contain the record text and any product image.
+- After deletion, the same job renders again with the current recipe and
+  renderer. A v1.2 job therefore cannot be replayed once its directory is gone.
+
+With no graphics run active, list the expired job directories from the
+repository root (Bash with GNU `find`; `+29` means at least 30 full days):
+
+```bash
+find .runtime/graphics-output -mindepth 2 -maxdepth 2 \
+  -name manifest.json -mtime +29 -printf '%h\n'
+```
+
+Review the list, then remove each directory with `rm -r -- <directory>`. The
+job files, record sources and assets are inputs and are not part of this cleanup.
+
+This satisfies the `retention policy` migration gate for local Graphics V1A
+output only. The gate stays open for files uploaded through the media API.
+
 ## Local verification
 
 ```bash
