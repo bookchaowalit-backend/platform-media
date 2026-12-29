@@ -100,35 +100,52 @@ cleanup command and nothing expires on its own.
 - After deletion, the same job renders again with the current recipe and
   renderer. A v1.2 job therefore cannot be replayed once its directory is gone.
 
-With no graphics run active, list the expired job directories from the
+Use each output directory only for graphics output, and never place one inside
+another or inside a job directory: deleting the outer job would also delete the
+inner ones.
+
+With no graphics run active, list the job directories to act on from the
 repository root. Run this once for each output directory in use, for example
-again with `.runtime/graphics-v1a-acceptance`. It lists only directories whose
-manifest is a graphics artifact manifest for that job, and deletes nothing:
+again with `.runtime/graphics-v1a-acceptance`. It deletes nothing:
 
 ```bash
 python - .runtime/graphics-output <<'PY'
 import json, sys, time
 from pathlib import Path
 
-for path in sorted(Path(sys.argv[1]).glob("*/manifest.json")):
-    if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+for job in sorted(Path(sys.argv[1]).iterdir()):
+    if job.name.startswith(".") or not job.is_dir():
         continue
+    path = job / "manifest.json"
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
+        age = time.time() - path.stat().st_mtime
     except (OSError, ValueError):
-        continue
-    if (
+        manifest, age = None, 0
+    verified = (
         isinstance(manifest, dict)
         and manifest.get("schema_version") == "graphics.artifact-manifest.v1"
-        and manifest.get("job_id") == path.parent.name
-        and time.time() - path.stat().st_mtime >= 30 * 24 * 60 * 60
-    ):
-        print(path.parent)
+        and manifest.get("job_id") == job.name
+        and not job.is_symlink()
+        and not path.is_symlink()
+        and list(job.rglob("manifest.json")) == [path]
+    )
+    if not verified:
+        print("check", job)
+    elif age >= 30 * 24 * 60 * 60:
+        print("expired", job)
 PY
 ```
 
-Review the list, then remove each directory with `rm -r -- <directory>`. The
-job files, record sources and assets are inputs and are not part of this cleanup.
+- `expired`: review the directory, then remove it with `rm -r -- <directory>`.
+- `check`: the manifest is missing, unreadable or not for this job, or another
+  `manifest.json` is nested inside. Inspect these by hand at every cleanup,
+  whatever their age. Move out any source files or nested jobs that are still
+  needed, then delete leftover graphics output older than 30 days, judged by its
+  file modification times.
+
+The job files, record sources and assets are inputs and are not part of this
+cleanup.
 
 This satisfies the `retention policy` migration gate for local Graphics V1A
 output only. The gate stays open for files uploaded through the media API.
