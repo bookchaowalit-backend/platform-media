@@ -76,6 +76,80 @@ field, 10 MiB per source file, 10 MiB per raster asset, 100 assets and 50 MiB
 of total source assets. No input URL is fetched. Raster assets are embedded
 into the SVG as data URIs, so the SVG has no external asset references.
 
+## Retention and cleanup
+
+This policy covers local pilot output: `.runtime/graphics-output` and any other
+`--output` directory under `.runtime/`. Cleanup is manual. The CLI has no
+cleanup command and nothing expires on its own.
+
+| Item | Keep | Then |
+|---|---|---|
+| Job directory `<job_id>/`: `manifest.json` with every `design.svg` and `preview.png` | 30 days from the manifest's modification time | Delete the whole directory |
+| `.<job_id>.<hex>.staging/` left by a killed run | Not retained | Delete when no graphics run is active |
+| `.locks/` | Not retained | Delete only when no graphics run is active |
+
+- The manifest is the replay record, so it has the same retention as its
+  artifacts. Never delete one without the other: a job directory with a missing
+  manifest or artifact is rejected on the next run instead of being rendered
+  again.
+- A replay only reads the directory, so it does not restart the 30 days.
+- Copy anything needed for longer, such as delivered work or review evidence,
+  out of `.runtime` as a whole job directory before the 30 days end.
+- Delete a job directory earlier if its content should no longer be kept. The
+  SVG and PNG files contain the record text and any product image.
+- After deletion, the same job renders again with the current recipe and
+  renderer. A v1.2 job therefore cannot be replayed once its directory is gone.
+
+Use each output directory only for graphics output, and never place one inside
+another or inside a job directory: deleting the outer job would also delete the
+inner ones.
+
+With no graphics run active, list the job directories to act on from the
+repository root. Run this once for each output directory in use, for example
+again with `.runtime/graphics-v1a-acceptance`. It deletes nothing:
+
+```bash
+python - .runtime/graphics-output <<'PY'
+import json, sys, time
+from pathlib import Path
+
+for job in sorted(Path(sys.argv[1]).iterdir()):
+    if job.name.startswith(".") or not job.is_dir():
+        continue
+    path = job / "manifest.json"
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        age = time.time() - path.stat().st_mtime
+    except (OSError, ValueError):
+        manifest, age = None, 0
+    verified = (
+        isinstance(manifest, dict)
+        and manifest.get("schema_version") == "graphics.artifact-manifest.v1"
+        and manifest.get("job_id") == job.name
+        and not job.is_symlink()
+        and not path.is_symlink()
+        and list(job.rglob("manifest.json")) == [path]
+    )
+    if not verified:
+        print("check", job)
+    elif age >= 30 * 24 * 60 * 60:
+        print("expired", job)
+PY
+```
+
+- `expired`: review the directory, then remove it with `rm -r -- <directory>`.
+- `check`: the manifest is missing, unreadable or not for this job, or another
+  `manifest.json` is nested inside. Inspect these by hand at every cleanup,
+  whatever their age. Move out any source files or nested jobs that are still
+  needed, then delete leftover graphics output older than 30 days, judged by its
+  file modification times.
+
+The job files, record sources and assets are inputs and are not part of this
+cleanup.
+
+This satisfies the `retention policy` migration gate for local Graphics V1A
+output only. The gate stays open for files uploaded through the media API.
+
 ## Local verification
 
 ```bash
