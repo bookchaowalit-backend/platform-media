@@ -101,11 +101,30 @@ cleanup command and nothing expires on its own.
   renderer. A v1.2 job therefore cannot be replayed once its directory is gone.
 
 With no graphics run active, list the expired job directories from the
-repository root (Bash with GNU `find`; `+29` means at least 30 full days):
+repository root. Run this once for each output directory in use, for example
+again with `.runtime/graphics-v1a-acceptance`. It lists only directories whose
+manifest is a graphics artifact manifest for that job, and deletes nothing:
 
 ```bash
-find .runtime/graphics-output -mindepth 2 -maxdepth 2 \
-  -name manifest.json -mtime +29 -printf '%h\n'
+python - .runtime/graphics-output <<'PY'
+import json, sys, time
+from pathlib import Path
+
+for path in sorted(Path(sys.argv[1]).glob("*/manifest.json")):
+    if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+        continue
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        continue
+    if (
+        isinstance(manifest, dict)
+        and manifest.get("schema_version") == "graphics.artifact-manifest.v1"
+        and manifest.get("job_id") == path.parent.name
+        and time.time() - path.stat().st_mtime >= 30 * 24 * 60 * 60
+    ):
+        print(path.parent)
+PY
 ```
 
 Review the list, then remove each directory with `rm -r -- <directory>`. The
