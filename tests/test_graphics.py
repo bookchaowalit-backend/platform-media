@@ -187,9 +187,7 @@ class GraphicsContractTests(unittest.TestCase):
         self.assertFalse((self.output / job.job_id).exists())
 
     def test_asset_is_embedded_as_data_and_never_kept_as_external_reference(self) -> None:
-        # A 1x1 transparent PNG is enough to exercise the local-asset contract. The copy is
-        # Latin so this needs no Thai tokenizer; Thai product copy is covered by
-        # test_all_three_templates_compile_from_typed_graphic_ir.
+        # A 1x1 transparent PNG is enough to exercise the local-asset contract.
         image_path = self.assets / "item.png"
         write_png(image_path, 1, 1)
         self.write_spec(
@@ -199,8 +197,8 @@ class GraphicsContractTests(unittest.TestCase):
             records=[
                 {
                     "id": "shoe",
-                    "title": "Sample shoe",
-                    "description": "Made locally",
+                    "title": "รองเท้าทดลอง",
+                    "description": "ผลิตในประเทศ",
                     "price": "฿1,290",
                     "image_asset": "product-photo",
                 }
@@ -393,12 +391,7 @@ class GraphicsContractTests(unittest.TestCase):
     def test_all_three_templates_compile_from_typed_graphic_ir(self) -> None:
         fixtures = {
             "quote-card": {"quote": "คำพูดทดสอบ", "author": "ผู้เขียน"},
-            "product-card": {
-                "title": "รองเท้าทดลอง",
-                "description": "ผลิตในประเทศ",
-                "price": "฿1,290",
-                "image_asset": "photo",
-            },
+            "product-card": {"title": "สินค้า", "image_asset": "photo"},
             "announcement": {"headline": "ประกาศ", "body": "รายละเอียด", "cta": "อ่านเพิ่ม"},
         }
         write_png(self.assets / "photo.png", 1, 1)
