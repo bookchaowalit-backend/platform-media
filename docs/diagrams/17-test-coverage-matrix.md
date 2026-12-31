@@ -31,7 +31,7 @@
 | `migrate` CLI command | – | – | – | **no direct test of `__main__ migrate`** (migrations applied by fixture) |
 | `serve` CLI config errors | – | – | – | **not tested** |
 | Sentry no free text | `test_sentry.py` 12 | `test_sentry_boundary.py` 2 (real client, 55 cases per ops record) | – | – |
-| Graphics validation, replay, atomic commit | `test_graphics.py` 20 | – | – | – |
+| Graphics validation, replay, atomic commit | `test_graphics.py` 29 | – | – | – |
 | Graphics job lock | `test_job_lock.py` 18 | – | – | Windows `_pid_alive` (UPGRADE-PLAN P1) |
 | Graphics rendering with Edge, goldens | – | `test_graphics_renderer.py` 6 (skipped in hosted CI; manual Windows gate) | – | no recorded accepted run |
 | Contract and schema pin | `test_contract_check.py` 19, `test_drift_checks.py` 18 | – | – | registry alignment not in CI |

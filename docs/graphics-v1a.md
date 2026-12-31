@@ -25,8 +25,11 @@ job before committing output.
 The job is a UTF-8 JSON file. Supply either an inline `records` array or
 `records_source` with a relative JSON/CSV path. Asset paths are relative to the
 job file's `assets_root`; the job cannot read outside that directory. Product
-images must be local PNG or JPEG files. V1A rejects SVG assets so that an
-input cannot introduce scripts, links or external resources.
+images must be local PNG or JPEG files named `.png`, `.jpg` or `.jpeg`, and the
+extension must match the file's actual content. V1A rejects SVG assets so that an
+input cannot introduce scripts, links or external resources. It also rejects
+asset references with a URI scheme, such as `https:` or `file:`. The offline
+evidence is the asset tests in `tests/test_graphics.py`.
 
 ```json
 {

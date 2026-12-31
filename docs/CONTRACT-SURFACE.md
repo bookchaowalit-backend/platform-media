@@ -45,7 +45,8 @@ when an interface listed there is missing from this page.
   version), per-artifact `sha256`, `bytes`, `width` and `height`, and
   `usage.cost_status: "unknown_without_rate_card"`.
 - Inputs never leave the job directory: record sources and assets must be
-  relative paths, SVG assets are rejected, and PNG/JPEG headers are verified.
+  relative paths, SVG assets and URI references are rejected, and PNG/JPEG
+  headers are verified against the file extension.
 - `BOOK_MEDIA_FONT_DIRS` is an optional list of absolute directories (platform
   path separator) searched before the operating-system font folders; relative
   entries are ignored.

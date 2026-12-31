@@ -28,6 +28,8 @@ MAX_TEXT_CHARS = 4000
 MAX_CANVAS_DIMENSION = 4096
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+_URI_SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
+_ASSET_MIME_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 _TEXT_FIELDS = {
     "quote-card": {"quote", "author"},
     "product-card": {"title", "description", "price", "image_asset"},
@@ -108,6 +110,8 @@ def _load_asset(asset_id: str, relative_path: Any, asset_root: Path) -> RasterAs
         raise GraphicsError(f"invalid asset id: {asset_id}")
     if not isinstance(relative_path, str) or not relative_path.strip():
         raise GraphicsError(f"asset path must be a non-empty string: {asset_id}")
+    if _URI_SCHEME.match(relative_path.strip()):
+        raise GraphicsError(f"asset must be a local path, not an external reference: {asset_id}")
     candidate = Path(relative_path)
     if candidate.is_absolute():
         raise GraphicsError(f"asset path must be relative: {asset_id}")
@@ -121,6 +125,9 @@ def _load_asset(asset_id: str, relative_path: Any, asset_root: Path) -> RasterAs
         raise GraphicsError(f"local asset is not a file: {asset_id}")
     if path.suffix.casefold() == ".svg":
         raise GraphicsError("SVG assets are rejected in V1A; use a local PNG or JPEG")
+    declared_mime_type = _ASSET_MIME_TYPES.get(candidate.suffix.casefold())
+    if declared_mime_type is None:
+        raise GraphicsError(f"asset extension must be .png, .jpg or .jpeg: {asset_id}")
     try:
         size = path.stat().st_size
     except OSError as exc:
@@ -138,6 +145,8 @@ def _load_asset(asset_id: str, relative_path: Any, asset_root: Path) -> RasterAs
         mime_type, width, height = _validate_jpeg(data)
     if not mime_type or width <= 0 or height <= 0:
         raise GraphicsError(f"asset is not a supported PNG or JPEG: {asset_id}")
+    if mime_type != declared_mime_type:
+        raise GraphicsError(f"asset extension does not match its content: {asset_id}")
     if width > MAX_CANVAS_DIMENSION * 2 or height > MAX_CANVAS_DIMENSION * 2:
         raise GraphicsError(f"asset dimensions exceed the local processing limit: {asset_id}")
     return RasterAsset(
