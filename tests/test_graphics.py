@@ -19,6 +19,10 @@ from book_media_platform.graphics import (
     load_job,
     render_batch,
 )
+from book_media_platform.graphics.inputs import MAX_ASSET_BYTES
+
+# Header-only JPEG (SOI, 1x1 SOF0, EOI): enough for the input signature and size checks.
+JPEG_BYTES = bytes.fromhex("ffd8ffc0000b080001000101011100ffd9")
 
 
 def write_png(path: Path, width: int, height: int) -> None:
@@ -230,6 +234,70 @@ class GraphicsContractTests(unittest.TestCase):
         )
         with self.assertRaises(GraphicsError):
             load_job(self.spec_path)
+
+    def write_asset_spec(self, reference: str) -> Path:
+        return self.write_spec(
+            template="product-card",
+            assets_root="assets",
+            assets={"photo": reference},
+            records=[{"id": "p", "title": "สินค้า", "image_asset": "photo"}],
+        )
+
+    def test_asset_content_type_accepts_only_matching_png_and_jpeg(self) -> None:
+        write_png(self.assets / "photo.PNG", 1, 1)
+        (self.assets / "photo.jpg").write_bytes(JPEG_BYTES)
+        (self.assets / "photo.jpeg").write_bytes(JPEG_BYTES)
+        for name, mime_type in (
+            ("photo.PNG", "image/png"),
+            ("photo.jpg", "image/jpeg"),
+            ("photo.jpeg", "image/jpeg"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(load_job(self.write_asset_spec(name)).assets["photo"].mime_type, mime_type)
+
+    def test_asset_content_disagreeing_with_its_extension_is_rejected(self) -> None:
+        write_png(self.assets / "valid.png", 1, 1)
+        png = (self.assets / "valid.png").read_bytes()
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+        for name, data, message in (
+            ("png-bytes.jpg", png, "extension does not match its content"),
+            ("jpeg-bytes.png", JPEG_BYTES, "extension does not match its content"),
+            ("svg-bytes.png", svg, "not a supported PNG or JPEG"),
+            ("html-bytes.jpg", b"<html></html>", "not a supported PNG or JPEG"),
+            ("png-bytes.gif", png, "extension must be"),
+            ("png-bytes", png, "extension must be"),
+        ):
+            with self.subTest(name=name):
+                (self.assets / name).write_bytes(data)
+                with self.assertRaisesRegex(GraphicsError, message):
+                    load_job(self.write_asset_spec(name))
+
+    def test_svg_asset_content_is_rejected(self) -> None:
+        (self.assets / "photo.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+        with self.assertRaisesRegex(GraphicsError, "SVG assets are rejected"):
+            load_job(self.write_asset_spec("photo.svg"))
+
+    def test_oversized_asset_content_is_rejected(self) -> None:
+        path = self.assets / "large.png"
+        write_png(path, 1, 1)
+        with path.open("r+b") as stream:
+            stream.truncate(MAX_ASSET_BYTES + 1)
+        with self.assertRaisesRegex(GraphicsError, "asset size is outside"):
+            load_job(self.write_asset_spec("large.png"))
+
+    def test_external_asset_references_are_rejected(self) -> None:
+        image = self.assets / "photo.png"
+        write_png(image, 1, 1)
+        for reference in (
+            "http://example.invalid/photo.png",
+            "https://example.invalid/photo.png",
+            "HTTPS://example.invalid/photo.png",
+            image.as_uri(),
+            "file:photo.png",
+        ):
+            with self.subTest(reference=reference):
+                with self.assertRaisesRegex(GraphicsError, "not an external reference"):
+                    load_job(self.write_asset_spec(reference))
 
     def test_malformed_sources_and_schema_types_return_product_errors(self) -> None:
         self.write_spec(template=["quote-card"])
